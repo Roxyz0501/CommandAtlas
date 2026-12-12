@@ -7,6 +7,7 @@ static class FeatureChecks
     {
         int checks = 0;
         void Check(bool ok, string message) { checks++; if (!ok) throw new Exception(message); }
+        CatalogChecks.Run(Check);
         var roots = new[] { new CommandRow("/x", "/x open - Open settings\n/x start <name> - Start a named task\n/x opens the settings window.\nOther /x stop prose\n/y stop - Different root", false) };
         var custom = new CommandPreset { PluginId = "X", Command = "/x stop", Help = "Stop" };
         var expanded = CommandCatalog.Expand(roots, "X", [custom]);
@@ -29,11 +30,21 @@ static class FeatureChecks
         {
             cache.Get("Open settings", true); cache.Pump(); Check(calls == 0, "Off makes no requests");
             cache.SetActive(true);
+            Check(cache.Get("Open settings", false) == "Open settings", "Cold search uses source text");
+            cache.Pump();
+            Check(calls == 0 && cache.IsIdle, "Cold search schedules nothing");
             for (int i = 0; i < 100; i++) cache.Get("Open settings", true);
             cache.Get("Start a task", true); cache.Pump();
             await Until(() => cache.IsIdle);
             Check(calls == 1 && sent == 2, "100 repeated rows and two descriptions coalesced into one batch");
             Check(cache.Get("Open settings", true) == "和訳：Open settings", "Translation cached");
+            var snapshot = new Catalog([new("Tools", "Tools", "", "", true, [new("/x", "Open settings", false)])]);
+            for (var i = 0; i < 2; i++)
+            {
+                Check(snapshot.Filter("和訳", false, t => cache.Get(t, false)).Single().Commands.Single().Command == "/x", "Search sees new translation");
+                Check(cache.Get("Open settings now", false) == "Open settings now", "Changed source misses cache");
+                cache.ResetCatalogKeys();
+            }
             for (int i = 0; i < 100; i++) { cache.Get("Open settings", true); cache.Pump(); }
             Check(calls == 1, "Unchanged view no retransmission");
             cache.Get("Hidden old row", true); cache.BeginFrame(); cache.SetActive(false); cache.Pump(); Check(calls == 1, "Hidden or disabled queue stops");

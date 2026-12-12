@@ -11,6 +11,13 @@ internal sealed class TranslationCache : IDisposable
     private readonly object disposeGate = new();
     private int failures;
     private readonly Dictionary<string, Entry> cache = [];
+    // Memoize only the disk key, never the translation or its availability.
+    private readonly Dictionary<string, string> catalogKeys = new(StringComparer.Ordinal);
+    private int sourceChars;
+    public void ResetCatalogKeys()
+    {
+        lock (gate) { catalogKeys.Clear(); sourceChars = 0; }
+    }
     private readonly Dictionary<string, string> queued = [];
     private readonly HashSet<string> pending = [];
     private readonly Func<string[], CancellationToken, Task<string[]>> translate;
@@ -53,7 +60,16 @@ internal sealed class TranslationCache : IDisposable
         if (string.IsNullOrWhiteSpace(text)) return text;
         lock (gate)
         {
-            var key = Key(text);
+            if (!request && cache.Count == 0) return text;
+            if (!catalogKeys.TryGetValue(text, out var key))
+            {
+                key = Key(text);
+                if (catalogKeys.Count < 4096 && text.Length <= 2000 && sourceChars + text.Length <= 400000)
+                {
+                    catalogKeys.Add(text, key);
+                    sourceChars += text.Length;
+                }
+            }
             if (cache.TryGetValue(key, out var cached) && cached.Expires > DateTime.UtcNow) return cached.Text;
             if (active && request && text.Length <= 2000 && !text.Any(c => c is >= '\u3040' and <= '\u30ff') && !pending.Contains(key) && queued.Count < 64)
                 queued.TryAdd(key, text);

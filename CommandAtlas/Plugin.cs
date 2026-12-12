@@ -32,7 +32,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly GoogleJapanese google;
     private readonly TranslationCache translations;
     private int translationRevision = -1;
-    private readonly Dictionary<string, string> drafts = [];
+    private readonly Dictionary<(string PluginId, string Command), string> drafts = [];
+    private Catalog? catalog;
     private (string PluginId, string Text)? requestedExecution;
     private string status = "", customCommand = "", customHelp = "";
     private string? addingTo;
@@ -77,7 +78,16 @@ public sealed class Plugin : IDalamudPlugin
     private void Update(IFramework _) => settings.Tick();
     private void Logout(int type, int code) => settings.Flush();
     private void PluginsChanged(IActivePluginsChangedEventArgs _) => dirty = true;
-    private void Filter() { filtered = Catalog.Filter(rows, search, config.ShowHidden, config.JapaneseDescriptions ? text => translations.Get(text, false) : null); page = 0; }
+    private void Filter()
+    {
+        if (catalog?.Source != rows)
+        {
+            catalog = new Catalog(rows);
+            translations.ResetCatalogKeys();
+        }
+        filtered = catalog.Filter(search, config.ShowHidden, config.JapaneseDescriptions ? text => translations.Get(text, false) : null);
+        page = 0;
+    }
     private void Reload()
     {
         dirty = false;
@@ -97,14 +107,28 @@ public sealed class Plugin : IDalamudPlugin
                 if (!groups.TryGetValue(id, out var list)) groups[id] = list = [];
                 list.Add(new(command, info.HelpMessage ?? "", !info.ShowInHelp));
             }
-            var result = installed.Select(p => new PluginRow(p.InternalName, p.Name, p.Manifest.Description ?? "",
-                IconUrl(p), p.IsLoaded,
-                CommandCatalog.Expand(groups.Remove(p.InternalName, out var list) ? list.OrderBy(c => c.Command, StringComparer.Ordinal).ToArray() : [], p.InternalName, config.Presets))).Where(p => p.Loaded).ToList();
+            var presets = config.Presets.Take(256).ToLookup(p => p.PluginId, StringComparer.Ordinal);
+            var result = new List<PluginRow>(installed.Length + 1);
+            foreach (var p in installed)
+            {
+                var id = p.InternalName;
+                groups.Remove(id, out var list);
+                if (!p.IsLoaded) continue;
+                list?.Sort(static (a, b) => string.CompareOrdinal(a.Command, b.Command));
+                var expanded = list == null ? [] : CommandCatalog.Expand(list.ToArray(), id, presets[id]);
+                result.Add(new(id, p.Name, p.Manifest.Description ?? "", IconUrl(p), true, expanded));
+            }
             var remaining = groups.Values.SelectMany(x => x).OrderBy(x => x.Command, StringComparer.Ordinal).ToArray();
-            if (remaining.Length > 0) result.Add(new("", T("Other"), T("OtherHelp"), "", true, CommandCatalog.Expand(remaining, "", config.Presets)));
+            if (remaining.Length > 0) result.Add(new("", T("Other"), T("OtherHelp"), "", true, CommandCatalog.Expand(remaining, "", presets[""])));
             rows = result.ToArray();
-            var validKeys = rows.SelectMany(p => p.Commands.Select(c => p.Id + "\n" + c.Command)).ToHashSet();
-            foreach (var key in drafts.Keys.Where(k => !validKeys.Contains(k)).ToArray()) drafts.Remove(key);
+            if (drafts.Count != 0)
+            {
+                var stale = drafts.Keys.ToHashSet();
+                foreach (var plugin in rows)
+                    foreach (var command in plugin.Commands)
+                        stale.Remove((plugin.Id, command.Command));
+                foreach (var key in stale) drafts.Remove(key);
+            }
             RefreshFonts();
             Filter(); failed = false;
         }
@@ -181,8 +205,10 @@ public sealed class Plugin : IDalamudPlugin
         if (ImGui.BeginChild("Catalog", Vector2.Zero))
         {
             if (filtered.Length == 0 && !failed) ImGui.TextWrapped(T("Empty"));
-            foreach (var (plugin, list) in filtered.Skip(page * PageSize).Take(PageSize))
+            var end = Math.Min(filtered.Length, (page + 1) * PageSize);
+            for (var i = page * PageSize; i < end; i++)
             {
+                var (plugin, list) = filtered[i];
                 ImGui.PushID(plugin.Id.Length == 0 ? "Unassigned" : plugin.Id);
                 // Only request textures for visible cards; names and descriptions always remain available.
                 if (ImGui.IsRectVisible(new Vector2(48, 48)))
@@ -205,12 +231,16 @@ public sealed class Plugin : IDalamudPlugin
                     if (list.Length == 0) ImGui.TextWrapped(T("NoCommands"));
                     if (ImGui.BeginTable("CommandList", 2, ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.SizingStretchProp))
                     {
+                        var run = T("Run");
+                        var copy = T("Copy");
                         ImGui.TableSetupColumn(T("Commands"), ImGuiTableColumnFlags.WidthStretch);
-                        ImGui.TableSetupColumn(T("Actions"), ImGuiTableColumnFlags.WidthFixed, Math.Max(150, ImGui.CalcTextSize(T("Run") + T("Copy")).X + 40));
+                        ImGui.TableSetupColumn(T("Actions"), ImGuiTableColumnFlags.WidthFixed, Math.Max(150, ImGui.CalcTextSize(run + copy).X + 40));
                         ImGui.TableHeadersRow();
+                        var runLabel = run + "###Run";
+                        var copyLabel = copy + "###Copy";
                         foreach (var command in list)
                         {
-                            DrawCommand(plugin, command);
+                            DrawCommand(plugin, command, runLabel, copyLabel);
                         }
                         ImGui.EndTable();
                     }
@@ -238,23 +268,24 @@ public sealed class Plugin : IDalamudPlugin
         ImGui.TextWrapped(string.IsNullOrWhiteSpace(display) ? T("NoHelp") : display);
         if (display != text && ImGui.IsItemHovered()) { ImGui.BeginTooltip(); ImGui.PushTextWrapPos(500); ImGui.TextUnformatted(text); ImGui.PopTextWrapPos(); ImGui.EndTooltip(); }
     }
-    private void DrawCommand(PluginRow plugin, CommandRow command)
+    private void DrawCommand(PluginRow plugin, CommandRow command, string runLabel, string copyLabel)
     {
         ImGui.PushID(command.Command);
         ImGui.TableNextRow(); ImGui.TableNextColumn();
-        var key = plugin.Id + "\n" + command.Command;
+        var key = (plugin.Id, command.Command);
         var text = drafts.GetValueOrDefault(key, command.Command);
         ImGui.SetNextItemWidth(-1);
         if (ImGui.InputText("###CommandText", ref text, 1024)) drafts[key] = text;
         if (command.Origin != "Registered") ImGui.TextDisabled(T(command.Origin));
         DrawDescription(command.Help, command.Origin != "Manual");
         ImGui.TableNextColumn();
-        var validRoot = CommandCatalog.Root(text) == CommandCatalog.Root(command.Command);
-        ImGui.BeginDisabled(!validRoot || !CommandCatalog.Executable(text));
-        if (ImGui.Button(T("Run") + "###Run")) requestedExecution = (plugin.Id, text.Trim());
+        var canRun = (ReferenceEquals(text, command.Command) || CommandCatalog.SameRoot(text, command.Command))
+            && CommandCatalog.Executable(text);
+        ImGui.BeginDisabled(!canRun);
+        if (ImGui.Button(runLabel)) requestedExecution = (plugin.Id, text.Trim());
         ImGui.EndDisabled(); ImGui.SameLine();
-        if (ImGui.Button(T("Copy") + "###Copy")) { ImGui.SetClipboardText(text); Feedback("Copied", text); }
-        if (!validRoot || !CommandCatalog.Executable(text)) ImGui.TextWrapped(T("FillArguments"));
+        if (ImGui.Button(copyLabel)) { ImGui.SetClipboardText(text); Feedback("Copied", text); }
+        if (!canRun) ImGui.TextWrapped(T("FillArguments"));
         if (command.PresetId != null && ImGui.SmallButton(T("Remove") + "###Remove"))
         {
             settings.Edit(c => c.Presets.RemoveAll(p => p.Id == command.PresetId)); dirty = true;

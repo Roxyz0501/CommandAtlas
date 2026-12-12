@@ -21,6 +21,13 @@ unsafe class Program
         var output = Path.GetFullPath(args[0]); Directory.CreateDirectory(output); Dummy.CacheDirectory = Path.Combine(output, "cache-" + Guid.NewGuid().ToString("N"));
         ImGui.CreateContext(); var io = ImGui.GetIO(); io.DisplaySize = new(1440, 900); io.DeltaTime = 1f / 60; io.ConfigInputTrickleEventQueue = false;
         io.SetClipboardTextFn = (void*)(delegate* unmanaged[Cdecl]<void*, byte*, void>)&CaptureClipboard;
+        try { Run(args, output, io); }
+        finally { ImGui.DestroyContext(); foreach (var pin in Dummy.Pins) pin.Free(); }
+    }
+    static void Run(string[] args, string output, ImGuiIOPtr io)
+    {
+        var seeded = args.Contains("--benchmark") && args.Contains("--seed-translations");
+        if (seeded) CatalogBenchmark.SeedTranslations();
         using (var plugin = new Plugin(Stub<IDalamudPluginInterface>(), Stub<ICommandManager>(), Stub<IClientState>(), Stub<ITextureProvider>(), Stub<ITextureSubstitutionProvider>(), Stub<IPluginLog>(), Stub<IFramework>(), Stub<IGameLifecycle>()))
         {
             var type = typeof(Plugin);
@@ -36,6 +43,11 @@ unsafe class Program
             Edit(c => c.ShowHidden = false);
             Dummy.Config = (Configuration)type.GetField("config", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(plugin)!;
             object? Invoke(string method) => type.GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(plugin, null);
+            if (args.Contains("--benchmark"))
+            {
+                CatalogBenchmark.Run(plugin, seeded);
+                return;
+            }
             Invoke("Reload"); // Build fonts outside the native frame, as the host's managed atlas does.
             var visibleRows = (Array)type.GetField("filtered", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(plugin)!;
             Check(visibleRows.Length == 2, "Stopped plugin excluded");
@@ -88,10 +100,31 @@ unsafe class Program
             var count = Dummy.Executions;
             Check(!(bool)execute.Invoke(plugin, ["ExampleTools", "/example <name>"])! && Dummy.Executions == count, "Placeholder execution rejected");
             Check(!(bool)execute.Invoke(plugin, ["WrongOwner", "/example"])! && Dummy.Executions == count, "Changed command owner rejected");
+            var drafts = (Dictionary<(string, string), string>)type.GetField("drafts", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(plugin)!;
+            drafts[("ExampleTools", "/example")] = "/example edited";
+            drafts[("OldOwner", "/example")] = "/example removed";
+            drafts[("ExampleTools", "/removed")] = "/removed";
+            Invoke("Reload");
+            Check(drafts.Count == 1 && drafts[("ExampleTools", "/example")] == "/example edited", "Reload keeps only same-owner drafts");
+            var registry = Dummy.CommandReads;
+            var searches = type.GetField("search", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            var filtered = type.GetField("filtered", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            searches.SetValue(plugin, "/newcmd");
+            Invoke("Filter");
+            Check(((Array)filtered.GetValue(plugin)!).Length == 0 && registry == Dummy.CommandReads, "Missing command stays local");
+            Dummy.Commands.Add("/newcmd", new CommandInfo((_, _) => { }) { ShowInHelp = false });
+            Invoke("Reload");
+            Check(((Array)filtered.GetValue(plugin)!).Length == 0, "New hidden registration stays hidden");
+            Dummy.Config.ShowHidden = true;
+            Invoke("Filter");
+            Check(((Array)filtered.GetValue(plugin)!).Length == 1 && Dummy.CommandReads == registry + 1, "Hidden toggle uses refreshed index");
+            Dummy.Commands.Remove("/newcmd");
+            Dummy.Config.ShowHidden = false;
+            Invoke("Reload");
+            Check(((Array)filtered.GetValue(plugin)!).Length == 0 && Writes() == 2, "Removed command disappears without writes");
         }
         Check(Dummy.Commands.Count == 1 && Dummy.Commands.ContainsKey("/example"), "Dispose removes only own command");
         Check(Dummy.Events.Values.All(d => d == null), "All registered plugin events detached on Dispose");
-        ImGui.DestroyContext(); foreach (var pin in Dummy.Pins) pin.Free();
         Console.WriteLine($"Passed {checks} glyph, production-rendering, lifecycle and access-count checks.");
     }
 }

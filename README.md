@@ -29,11 +29,11 @@ https://raw.githubusercontent.com/Roxyz0501/DalamudPluginRepo/main/repo.json
 
 プラグインインストーラーで **Command Atlas** を検索してインストールします。既にこの共通リポジトリを登録している場合は追加不要です。`/commandatlas` で開きます。
 
-[バージョン1.1.0.1のRelease](https://github.com/Roxyz0501/CommandAtlas/releases/tag/v1.1.0.1) からZIPも取得できます。ゲーム内の実機動作は未確認の公開プレビューです。
+[バージョン1.1.0.3のRelease](https://github.com/Roxyz0501/CommandAtlas/releases/tag/v1.1.0.3) からZIPも取得できます。ゲーム内の実機動作は未確認の公開プレビューです。
 
 ### 開発用に読み込む
 
-`artifacts/CommandAtlas-1.1.0.1.zip` を専用フォルダーに展開し、Dalamud開発者設定の開発用プラグインの場所へ `CommandAtlas.dll` を追加して読み込みます。ゲーム内操作・実環境の全プラグインとの互換性は未確認です。
+`artifacts/CommandAtlas-1.1.0.3.zip` を専用フォルダーに展開し、Dalamud開発者設定の開発用プラグインの場所へ `CommandAtlas.dll` を追加して読み込みます。ゲーム内操作・実環境の全プラグインとの互換性は未確認です。
 
 ## 言語
 
