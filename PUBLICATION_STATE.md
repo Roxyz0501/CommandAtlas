@@ -1,5 +1,12 @@
 # Command Atlas publication state
 
+## 2026-12-12 — Command Atlas 1.1.0.3
+
+- [Release](https://github.com/Roxyz0501/CommandAtlas/releases/tag/v1.1.0.3) and [ZIP](https://github.com/Roxyz0501/CommandAtlas/releases/download/v1.1.0.3/CommandAtlas-1.1.0.3.zip) published from [88ce22e390fcead6b7e8f77014fb51443fa9a3e0](https://github.com/Roxyz0501/CommandAtlas/commit/88ce22e390fcead6b7e8f77014fb51443fa9a3e0). Tag verified. Public repository, PNG and ZIP returned HTTP 200. Downloaded ZIP matches the build, 221,449 bytes, 8 approved entries, SHA-256 `145CC1FAA7BE924EA1E133DEA67ACE89A3A827384171FA5DB517A3821D9E1069`. DLL and manifest agree on 1.1.0.3. Dalamud API 15, RepoUrl and IconUrl verified.
+- Shared [repo.json update](https://github.com/Roxyz0501/DalamudPluginRepo/commit/d666deaefd7ec03972c161eaae3adb6d89865d63) preserved all 18 other entries after refetching a concurrent edit. Pinned and refs/heads/main public URLs and connector main confirmed the version and download links. The short raw main URL initially served cached 1.1.0.2.
+- Reused sorted plugin and command views, indexed registered roots and avoided repeated work during search and row drawing. On 384 synthetic expanded rows with an empty translation cache, reload took 1,496.45 → 337.04 μs and managed allocation per frame fell from 201,688 to 13,248 bytes. Searches with 128 saved translations enabled took 130.34 → 30.64 μs. No measurable gain with those translations switched off.
+- Clean Release passed with no warnings or errors. 552 offline checks and 5,588 UI checks passed. Nine previous UI images matched byte for byte. Existing UI harness warning MSB3246. Shared templates, local shared files and embedded common blocks matched starting hashes. No installed DLL or production settings changed. No live game or live Google test in this update.
+
 ## 2026-11-23 — Command Atlas 1.1.0.2
 
 - Release: https://github.com/Roxyz0501/CommandAtlas/releases/tag/v1.1.0.2
