@@ -1,4 +1,13 @@
 {
+  "Plugins": [
+    "プラグイン一覧",
+    "Plugins",
+    "Plugins",
+    "Plugins",
+    "플러그인 목록",
+    "插件列表",
+    "外掛程式清單"
+  ],
   "Commands": [
     "コマンド一覧",
     "Commands",
@@ -36,13 +45,13 @@
     "支持"
   ],
   "LanguageHelp": [
-    "表示言語を選択します。変更はすぐに保存されます。",
-    "Choose the display language. Changes are saved immediately.",
-    "Anzeigesprache auswählen. Änderungen werden sofort gespeichert.",
-    "Choisissez la langue. Les modifications sont enregistrées immédiatement.",
-    "표시 언어를 선택하세요. 변경 사항은 즉시 저장됩니다.",
-    "选择显示语言。更改会立即保存。",
-    "選擇顯示語言。變更會立即儲存。"
+    "表示言語を選ぶと、画面にすぐ反映されます。",
+    "Choose a display language. The interface changes immediately.",
+    "Wähle eine Anzeigesprache aus. Die Änderung wird sofort angewendet.",
+    "Choisissez la langue d’affichage. Le changement est immédiat.",
+    "표시 언어를 선택하면 화면에 바로 적용됩니다.",
+    "选择显示语言后，界面会立即切换。",
+    "選擇顯示語言後，介面會立即切換。"
   ],
   "SupportHeading": [
     "開発を支援",

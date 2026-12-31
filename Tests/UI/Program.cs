@@ -8,7 +8,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using CommandAtlas;
 
-unsafe class Program
+unsafe partial class Program
 {
     private static string clipboard = "";
     [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
@@ -64,7 +64,7 @@ unsafe class Program
                 io.Fonts.SetTexID(i, new ImTextureID((ulong)i + 1)); textures[(ulong)i + 1] = ((nint)pixels, w, h);
             }
             void Frame() { ImGui.NewFrame(); Invoke("Draw"); ImGui.Render(); }
-            void Click(float x, float y) { io.AddMousePosEvent(x, y); Frame(); io.AddMouseButtonEvent(0, true); Frame(); io.AddMouseButtonEvent(0, false); Frame(); Frame(); }
+            void Click(float x, float y) => ClickItem(Frame, x, y);
             Dummy.Commands["/commandatlas"].Handler("/commandatlas", "");
             Frame(); Frame();
             foreach (var code in new[] { "ja", "en", "de", "fr", "ko", "zh-Hans", "zh-Hant" })
@@ -88,8 +88,10 @@ unsafe class Program
             Renderer.Render(ImGui.GetDrawData(), textures, Path.Combine(output, "copy-ja.bmp"));
             var saves = Dummy.SaveCount;
             Dummy.Config.Language = "en"; Frame(); Frame();
-            Click(185, 100); // Settings tab.
+            SelectTab(Frame, 1); // Settings tab.
             Frame(); Renderer.Render(ImGui.GetDrawData(), textures, Path.Combine(output, "settings.bmp"));
+            CheckReferenceTab(plugin, Frame, () => Invoke("Draw"),
+                name => Renderer.Render(ImGui.GetDrawData(), textures, Path.Combine(output, name + ".bmp")));
             Check(Dummy.SaveCount == saves && Writes() == 2, "Tab navigation has no saves");
             // Filtering reads the snapshot only, without reading Dalamud again.
             type.GetField("search", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(plugin, "/example"); Invoke("Filter");
@@ -137,7 +139,7 @@ public unsafe class Dummy : DispatchProxy
     public static string CacheDirectory = "";
     public static int SaveCount, CatalogReads, CommandReads;
     public static string Executed = "";
-    public static int Executions;
+    public static int Executions, ProcessCalls;
     public static Dictionary<string, IReadOnlyCommandInfo> Commands = new() { ["/example"] = new CommandInfo((command, args) => { Executions++; Executed = command + (args.Length > 0 ? " " + args : ""); }) { HelpMessage = "/example stop - Stop the task\n/example start <name> - Start a task" } };
     public static List<ImFontPtr> Fonts = [];
     public static List<GCHandle> Pins = [];
@@ -168,7 +170,7 @@ public unsafe class Dummy : DispatchProxy
             case "get_Manifest": var manifest = DispatchProxy.Create(method.ReturnType, typeof(Dummy)); ((Dummy)manifest).Id = Id; return manifest;
             case "get_Description": return Id == "CommandAtlas" ? "Browse and copy commands grouped by plugin." : "Example plugin description / プラグインの説明";
             case "get_Commands": CommandReads++; return new ReadOnlyDictionary<string, IReadOnlyCommandInfo>(Commands);
-            case "ProcessCommand": var split = ((string)args![0]!).Split(' ', 2); if (!Commands.TryGetValue(split[0], out var info)) return false; info.Handler(split[0], split.Length > 1 ? split[1] : ""); return true;
+            case "ProcessCommand": ProcessCalls++; var split = ((string)args![0]!).Split(' ', 2); if (!Commands.TryGetValue(split[0], out var info)) return false; info.Handler(split[0], split.Length > 1 ? split[1] : ""); return true;
             case "SavePluginConfig": SaveCount++; return null;
             case "AddHandler": return Commands.TryAdd((string)args![0]!, (CommandInfo)args[1]!);
             case "RemoveHandler": return Commands.Remove((string)args![0]!);

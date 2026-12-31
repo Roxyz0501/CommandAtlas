@@ -17,6 +17,13 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ITextureSubstitutionProvider textureUpdates;
     private readonly IPluginLog log;
     private readonly Configuration config;
+    private const string OpenCommand = "/commandatlas";
+    private readonly StandardPluginCommands commandsTab = new(
+        new PluginCommand(OpenCommand, new InfoText(
+            Loc.Get("en", "CommandHelp"), Loc.Get("ja", "CommandHelp"), Loc.Get("de", "CommandHelp"),
+            Loc.Get("fr", "CommandHelp"), Loc.Get("ko", "CommandHelp"),
+            Loc.Get("zh-Hans", "CommandHelp"), Loc.Get("zh-Hant", "CommandHelp"))));
+    private readonly string commandFontText;
     // Catalogued plugins are content, not dependencies. GTranslate is a bundled library.
     private static readonly PluginDependency[] Dependencies = [];
     private readonly StandardPluginInfo info = new(Dependencies);
@@ -58,12 +65,13 @@ public sealed class Plugin : IDalamudPlugin
         try { game = client.ClientLanguage; } catch { game = null; }
         var language = Loc.Resolve(config.Language, game, pi.UiLanguage);
         if (config.Language != language) { settings.Edit(c => c.Language = language); }
-        fonts = new LocalizedFonts(pi.UiBuilder.FontAtlas, []);
+        commandFontText = string.Concat(Loc.Codes.Select(commandsTab.GetFontText));
+        fonts = new LocalizedFonts(pi.UiBuilder.FontAtlas, [commandFontText]);
         icons = new IconCache(Path.Combine(pi.GetPluginConfigDirectory(), "icon-cache-v1"));
         google = new GoogleJapanese();
         translations = new TranslationCache(Path.Combine(pi.GetPluginConfigDirectory(), "translations-google-ja-v1.json"), google.Translate);
         entry = new CommandInfo((_, _) => Open()) { HelpMessage = T("CommandHelp") };
-        if (!commands.AddHandler("/commandatlas", entry)) throw new InvalidOperationException("Command /commandatlas is already registered.");
+        if (!commands.AddHandler(OpenCommand, entry)) throw new InvalidOperationException($"Command {OpenCommand} is already registered.");
         pi.ActivePluginsChanged += PluginsChanged;
         pi.UiBuilder.Draw += Draw;
         pi.UiBuilder.OpenMainUi += Open;
@@ -139,7 +147,7 @@ public sealed class Plugin : IDalamudPlugin
             var nextText = string.Concat(rows.SelectMany(p => new[] { p.Name, p.Description }.Concat(p.Commands.SelectMany(c => new[] { c.Command, c.Help })))) + translations.FontText;
             if (nextText != fontText)
             {
-                var replacement = new LocalizedFonts(pi.UiBuilder.FontAtlas, [nextText]);
+                var replacement = new LocalizedFonts(pi.UiBuilder.FontAtlas, [commandFontText, nextText]);
                 fonts.Dispose(); fonts = replacement; fontText = nextText;
             }
             translationRevision = translations.Revision;
@@ -172,10 +180,11 @@ public sealed class Plugin : IDalamudPlugin
         {
             if (ImGui.BeginTabBar("Tabs"))
             {
-                if (ImGui.BeginTabItem(T("Commands") + "###Commands")) { catalogVisible = true; translations.SetActive(config.JapaneseDescriptions); DrawCatalog(); ImGui.EndTabItem(); }
+                if (ImGui.BeginTabItem(T("Plugins") + "###Commands")) { catalogVisible = true; translations.SetActive(config.JapaneseDescriptions); DrawCatalog(); ImGui.EndTabItem(); }
                 StandardPluginTabs.DrawStandardTrailingTabs(T("Settings"), "Settings", DrawSettings, T("Language"), DrawLanguage,
                     T("Support"), () => StandardPluginTabs.DrawSupportContent(T("SupportHeading"), T("SupportBody"), T("Recipient"), T("SupportButton")),
-                    StandardPluginInfo.Title(config.Language!), Dependencies.Length == 0 ? null : () => info.Draw(pi, config.Language!));
+                    StandardPluginInfo.Title(config.Language!), Dependencies.Length == 0 ? null : () => info.Draw(pi, config.Language!),
+                    commandsLabel: StandardPluginCommands.Title(config.Language!), drawCommands: () => commandsTab.Draw(config.Language!));
                 ImGui.EndTabBar();
             }
         }
@@ -342,7 +351,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             settings.Edit(c => c.Language = selected); entry.HelpMessage = T("CommandHelp");
             rows = rows.Select(p => p.Id.Length == 0 ? p with { Name = T("Other"), Description = T("OtherHelp") }
-                : p.Id == "CommandAtlas" ? p with { Commands = p.Commands.Select(c => c.Command == "/commandatlas" ? c with { Help = entry.HelpMessage } : c).ToArray() } : p).ToArray(); Filter();
+                : p.Id == "CommandAtlas" ? p with { Commands = p.Commands.Select(c => c.Command == OpenCommand ? c with { Help = entry.HelpMessage } : c).ToArray() } : p).ToArray(); Filter();
         }
     }
     public void Dispose()
@@ -353,6 +362,6 @@ public sealed class Plugin : IDalamudPlugin
         shutdown.Dispose(); unloading.Dispose();
         pi.ActivePluginsChanged -= PluginsChanged; pi.UiBuilder.Draw -= Draw;
         pi.UiBuilder.OpenMainUi -= Open; pi.UiBuilder.OpenConfigUi -= Open;
-        commands.RemoveHandler("/commandatlas"); settings.Dispose(); translations.Dispose(); google.Dispose(); icons.Dispose(); fonts.Dispose();
+        commands.RemoveHandler(OpenCommand); settings.Dispose(); translations.Dispose(); google.Dispose(); icons.Dispose(); fonts.Dispose();
     }
 }
