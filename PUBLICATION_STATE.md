@@ -1,5 +1,12 @@
 # Command Atlas publication state
 
+## 2027-01-01 — Command Atlas 1.2.0.0
+
+- [Release](https://github.com/Roxyz0501/CommandAtlas/releases/tag/v1.2.0.0) and [ZIP](https://github.com/Roxyz0501/CommandAtlas/releases/download/v1.2.0.0/CommandAtlas-1.2.0.0.zip) published from [133d6d6d450c43c4e74fc456b83a260bd4b5fb7a](https://github.com/Roxyz0501/CommandAtlas/commit/133d6d6d450c43c4e74fc456b83a260bd4b5fb7a). The public repository, PNG and ZIP returned HTTP 200. The downloaded ZIP matched the local build, 225,365 bytes, eight approved files, SHA-256 `4C021433E52CCA4ECCB213A739EE338405857F1B6D15085ECFFBE297E01CD5E3`. DLL and manifest version 1.2.0.0, Dalamud API 15.
+- [Shared index update](https://github.com/Roxyz0501/DalamudPluginRepo/commit/3570737cc07a7dd3dd3f1357deb1a456a027441c) changed only the CommandAtlas entry and preserved 24 other entries. The tagged source, release metadata, published ZIP and repo.json agree on InternalName, version, bilingual Punchline and Description. Verified all three download links. Connector main and the public commit-pinned URL were verified. The normal raw main URL initially returned the previous cached version and then served 1.2.0.0 at 04:53 JST.
+- The Plugins tab retains the command browser. The Commands tab immediately after Settings lists only `/commandatlas`. No external plugin dependencies, so Information stays hidden. All three common sources in the tag match the canonical files byte for byte.
+- Clean Release passed with zero warnings and errors. 559 offline checks and 5,748 isolated UI checks passed, including seven languages, actual language selection, tab order, copy without execution and retained search. UI test project only had the existing MSB3246 warning. No live game, OS clipboard or live Google checks. No changes to installed plugins or production settings.
+
 ## 2026-12-12 — Command Atlas 1.1.0.3
 
 - [Release](https://github.com/Roxyz0501/CommandAtlas/releases/tag/v1.1.0.3) and [ZIP](https://github.com/Roxyz0501/CommandAtlas/releases/download/v1.1.0.3/CommandAtlas-1.1.0.3.zip) published from [88ce22e390fcead6b7e8f77014fb51443fa9a3e0](https://github.com/Roxyz0501/CommandAtlas/commit/88ce22e390fcead6b7e8f77014fb51443fa9a3e0). Tag verified. Public repository, PNG and ZIP returned HTTP 200. Downloaded ZIP matches the build, 221,449 bytes, 8 approved entries, SHA-256 `145CC1FAA7BE924EA1E133DEA67ACE89A3A827384171FA5DB517A3821D9E1069`. DLL and manifest agree on 1.1.0.3. Dalamud API 15, RepoUrl and IconUrl verified.
